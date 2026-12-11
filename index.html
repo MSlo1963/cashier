@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cashier</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#222222">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 12px; max-width: 600px; margin: auto; background: #f4f4f4; }
+  h1 { font-size: 1.3em; display: flex; justify-content: space-between; align-items: center; }
+  button { font-size: 1em; border: none; border-radius: 8px; cursor: pointer; }
+  .row { display: flex; align-items: center; background: #fff; border-radius: 8px; padding: 8px 12px; margin-bottom: 6px; }
+  .name { flex: 1; font-size: 1.1em; }
+  .price { color: #666; font-size: .85em; }
+  .qty { width: 36px; text-align: center; font-size: 1.3em; font-weight: bold; }
+  .pm { width: 48px; height: 48px; font-size: 1.6em; background: #ddd; }
+  .plus { background: #4caf50; color: #fff; }
+  .line { width: 80px; text-align: right; }
+  .total { position: sticky; bottom: 0; background: #222; color: #fff; padding: 14px; border-radius: 8px;
+           display: flex; justify-content: space-between; align-items: center; font-size: 1.6em; margin-top: 10px; }
+  .reset { background: #e53935; color: #fff; padding: 12px 20px; font-size: .7em; }
+  .small { background: #ddd; padding: 6px 12px; font-size: .6em; }
+  .del { background: #e53935; color: #fff; padding: 8px 12px; }
+  form { display: flex; gap: 6px; margin-bottom: 12px; }
+  input { font-size: 1em; padding: 10px; border: 1px solid #ccc; border-radius: 8px; min-width: 0; }
+  #pName { flex: 2; } #pPrice { flex: 1; }
+  .add { background: #4caf50; color: #fff; padding: 10px 16px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<!-- CASHIER SCREEN -->
+<div id="cashier">
+  <h1>Cashier <button class="small" onclick="show('setup')">⚙ Setup</button></h1>
+  <div id="list"></div>
+  <div class="total">
+    <span id="total">€ 0.00</span>
+    <button class="reset" onclick="resetQty()">RESET</button>
+  </div>
+</div>
+
+<!-- SETUP SCREEN -->
+<div id="setup" class="hidden">
+  <h1>Products <button class="small" onclick="show('cashier')">✔ Done</button></h1>
+  <form onsubmit="addProduct(event)">
+    <input id="pName" placeholder="Product (e.g. Beer)" required>
+    <input id="pPrice" type="number" step="0.01" min="0" placeholder="Price" required>
+    <button class="add">Add</button>
+  </form>
+  <div id="setupList"></div>
+</div>
+
+<script>
+const CURRENCY = '€';
+let products = JSON.parse(localStorage.getItem('products') || '[]');  // [{name, price}]
+let qty = products.map(() => 0);
+
+const money = n => CURRENCY + ' ' + n.toFixed(2);
+const save = () => localStorage.setItem('products', JSON.stringify(products));
+
+function render() {
+  // cashier list
+  document.getElementById('list').innerHTML = products.length ? products.map((p, i) => `
+    <div class="row">
+      <div class="name">${esc(p.name)}<br><span class="price">${money(p.price)}</span></div>
+      <button class="pm" onclick="change(${i},-1)">−</button>
+      <span class="qty">${qty[i]}</span>
+      <button class="pm plus" onclick="change(${i},1)">+</button>
+      <span class="line">${qty[i] ? money(qty[i] * p.price) : ''}</span>
+    </div>`).join('') : '<p>No products yet. Tap ⚙ Setup to add some.</p>';
+
+  // total
+  const total = products.reduce((s, p, i) => s + p.price * qty[i], 0);
+  document.getElementById('total').textContent = money(total);
+
+  // setup list
+  document.getElementById('setupList').innerHTML = products.map((p, i) => `
+    <div class="row">
+      <div class="name">${esc(p.name)}</div>
+      <span class="line">${money(p.price)}</span>&nbsp;
+      <button class="del" onclick="removeProduct(${i})">✕</button>
+    </div>`).join('');
+}
+
+function change(i, d) { qty[i] = Math.max(0, qty[i] + d); render(); }
+function resetQty() { qty = products.map(() => 0); render(); }
+
+function addProduct(e) {
+  e.preventDefault();
+  const name = document.getElementById('pName').value.trim();
+  const price = parseFloat(document.getElementById('pPrice').value);
+  if (!name || isNaN(price)) return;
+  products.push({ name, price }); qty.push(0);
+  save(); render();
+  e.target.reset(); document.getElementById('pName').focus();
+}
+
+function removeProduct(i) {
+  if (!confirm('Remove ' + products[i].name + '?')) return;
+  products.splice(i, 1); qty.splice(i, 1);
+  save(); render();
+}
+
+function show(id) {
+  document.getElementById('cashier').classList.toggle('hidden', id !== 'cashier');
+  document.getElementById('setup').classList.toggle('hidden', id !== 'setup');
+}
+
+function esc(s) { return s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+render();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
